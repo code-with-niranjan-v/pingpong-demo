@@ -1,6 +1,9 @@
 package com.example.pingpong_backend;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PingpongController {
 
     private final PingpongService pingpongService;
+    private final List<ReceivedMessage> receivedMessages = Collections.synchronizedList(new ArrayList<>());
 
     @Value("${receiver.ip}")
     private String receiverIp;
@@ -54,7 +58,21 @@ public class PingpongController {
 
     @GetMapping("/pong")
     public PongResponse pong(@RequestParam(defaultValue = "ping") String message) {
-        return new PongResponse("pong", message, Instant.now().toString());
+        String timestamp = Instant.now().toString();
+        receivedMessages.add(new ReceivedMessage(message, timestamp));
+
+        if (receivedMessages.size() > 100) {
+            receivedMessages.remove(0);
+        }
+
+        return new PongResponse("pong", message, timestamp);
+    }
+
+    @GetMapping("/messages")
+    public List<ReceivedMessage> messages() {
+        synchronized (receivedMessages) {
+            return new ArrayList<>(receivedMessages);
+        }
     }
 
     public record PingResponse(
@@ -68,5 +86,8 @@ public class PingpongController {
     }
 
     public record PongResponse(String response, String receivedMessage, String timestamp) {
+    }
+
+    public record ReceivedMessage(String message, String timestamp) {
     }
 }
